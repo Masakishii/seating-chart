@@ -121,6 +121,35 @@
   // ===== テンプレート生成 =====
   function buildTemplate(name) {
     const desks = [];
+    if (name === 'classroom15' || name === 'classroom20') {
+      const rows = name === 'classroom20' ? 4 : 3;
+      const cols = 5;
+      desks.push(createDesk('board', 320, 20, { w: 440, h: 36, label: '黒板' }));
+      desks.push(createDesk('podium', 470, 72, { w: 140, h: 46, label: '教卓' }));
+      desks.push(createDesk('door', 986, 76, { w: 72, h: 34, label: '前入口' }));
+      desks.push(createDesk('door', 986, 628, { w: 72, h: 34, label: '後入口' }));
+
+      const cellW = rows === 4 ? 148 : 152;
+      const cellH = rows === 4 ? 92 : 106;
+      const gapX = rows === 4 ? 32 : 36;
+      const gapY = rows === 4 ? 34 : 48;
+      const totalW = cols * cellW + (cols - 1) * gapX;
+      const startX = Math.round((STAGE_W - totalW) / 2) - 10;
+      const startY = rows === 4 ? 156 : 176;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          desks.push(createDesk('single', startX + c * (cellW + gapX), startY + r * (cellH + gapY), {
+            w: cellW,
+            h: cellH,
+            theme: 'wood',
+            label: `${c + 1}-${r + 1}`,
+          }));
+        }
+      }
+      return { title: rows === 4 ? '教室（20席）座席表' : '小教室（15席）座席表', desks };
+    }
+
     if (name === 'classroom24' || name === 'classroom30') {
       const rows = name === 'classroom30' ? 5 : 4;
       const cols = 6;
@@ -148,6 +177,76 @@
         }
       }
       return { title: name === 'classroom30' ? '教室（30席）座席表' : '第1教室 座席表', desks };
+    }
+
+    if (name === 'classroom40' || name === 'classroom50') {
+      const is50 = name === 'classroom50';
+      const rows = 5;
+      const cols = is50 ? 10 : 8;
+      desks.push(createDesk('board', 320, 18, { w: 440, h: 34, label: '黒板' }));
+      desks.push(createDesk('podium', 470, 62, { w: 140, h: 40, label: '教卓' }));
+      desks.push(createDesk('door', 986, 20, { w: 72, h: 32, label: '前入口' }));
+      desks.push(createDesk('door', 986, 666, { w: 72, h: 32, label: '後入口' }));
+
+      const cellW = is50 ? 90 : 108;
+      const cellH = 82;
+      const gapX = is50 ? 10 : 12;
+      const aisleExtra = is50 ? 20 : 28;
+      const gapY = 20;
+      const totalW = cols * cellW + (cols - 1) * gapX + aisleExtra;
+      const startX = Math.round((STAGE_W - totalW) / 2);
+      const startY = 128;
+      const half = cols / 2;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const extra = c >= half ? aisleExtra : 0;
+          desks.push(createDesk('single', startX + c * (cellW + gapX) + extra, startY + r * (cellH + gapY), {
+            w: cellW,
+            h: cellH,
+            theme: 'wood',
+            label: `${c + 1}-${r + 1}`,
+          }));
+        }
+      }
+      return { title: is50 ? '大教室（50席）座席表' : '大教室（40席）座席表', desks };
+    }
+
+    if (name === 'seminar40' || name === 'seminar50') {
+      const is50 = name === 'seminar50';
+      const perDesk = is50 ? 5 : 4;
+      const rows = 5;
+      desks.push(createDesk('board', 300, 18, { w: 480, h: 34, label: 'プロジェクター画面' }));
+      desks.push(createDesk('podium', 460, 62, { w: 160, h: 40, label: '講師席' }));
+      desks.push(createDesk('door', 986, 20, { w: 72, h: 32, label: '前入口' }));
+      desks.push(createDesk('door', 986, 666, { w: 72, h: 32, label: '後入口' }));
+
+      const tableW = is50 ? 476 : 468;
+      const tableH = 82;
+      const aisleGap = is50 ? 36 : 44;
+      const totalW = tableW * 2 + aisleGap;
+      const startX = Math.round((STAGE_W - totalW) / 2);
+      const startY = 128;
+      const gapY = 20;
+
+      for (let r = 0; r < rows; r++) {
+        const y = startY + r * (tableH + gapY);
+        desks.push(createDesk('long4', startX, y, {
+          w: tableW,
+          h: tableH,
+          seatCount: perDesk,
+          theme: 'blue',
+          label: `左 ${r + 1}列目`,
+        }));
+        desks.push(createDesk('long4', startX + tableW + aisleGap, y, {
+          w: tableW,
+          h: tableH,
+          seatCount: perDesk,
+          theme: 'blue',
+          label: `右 ${r + 1}列目`,
+        }));
+      }
+      return { title: is50 ? '大会議・セミナー長机（50席）座席表' : '大会議・セミナー長机（40席）座席表', desks };
     }
 
     if (name === 'conference') {
@@ -194,6 +293,133 @@
     }
 
     return { title: '新規座席表', desks: [] };
+  }
+
+  function buildAutoLayout(rawCount, deskType) {
+    const count = clamp(Math.round(Number(rawCount) || 1), 1, 120);
+    const allowedTypes = ['single', 'pair', 'long3', 'long4', 'round4', 'round6'];
+    const type = allowedTypes.includes(deskType) ? deskType : 'single';
+    const def = DESK_DEFS[type];
+    const perDesk = def.seats;
+    const isRound = type === 'round4' || type === 'round6';
+    const numDesks = Math.ceil(count / perDesk);
+
+    const desks = [];
+    desks.push(createDesk('board', 320, 18, { w: 440, h: 34, label: isRound ? 'スクリーン' : '黒板' }));
+    desks.push(createDesk('podium', 470, 62, { w: 140, h: 40, label: isRound ? '講師席' : '教卓' }));
+    desks.push(createDesk('door', 986, 20, { w: 72, h: 32, label: '前入口' }));
+    desks.push(createDesk('door', 986, 666, { w: 72, h: 32, label: '後入口' }));
+
+    const areaTop = 128;
+    const areaBottom = 656;
+    const areaW = 1004;
+    const areaH = areaBottom - areaTop;
+
+    // 机タイプごとの理想縦横比と最大サイズ
+    const targetRatio = isRound ? 1.0 : (type === 'long4' ? 4.4 : type === 'long3' ? 3.3 : type === 'pair' ? 2.2 : 1.32);
+    const seatExtraPad = isRound ? 58 : 0; // 円卓は周囲の座席チップ分を確保
+
+    // 最適な列数・行数を選択
+    let best = null;
+    for (let cols = 1; cols <= numDesks; cols++) {
+      const rows = Math.ceil(numDesks / cols);
+      const aisleX = (!isRound && ((cols === 2 && perDesk >= 3) || (cols >= 4 && cols % 2 === 0 && perDesk <= 2))) ? 22 : 0;
+      const gapX = cols >= 8 ? 10 : cols >= 5 ? 14 : 24;
+      const gapY = rows >= 7 ? 10 : rows >= 5 ? 16 : 24;
+      const slotW = (areaW - gapX * (cols - 1) - aisleX) / cols;
+      const slotH = (areaH - gapY * (rows - 1)) / rows;
+      if (slotW < 40 || slotH < 34) continue;
+
+      let deskW;
+      let deskH;
+      if (isRound) {
+        const d = Math.min(slotW - seatExtraPad, slotH - seatExtraPad, type === 'round6' ? 148 : 124);
+        if (d < 52) continue;
+        deskW = d;
+        deskH = d;
+      } else {
+        deskH = Math.min(slotH, 108);
+        deskW = deskH * targetRatio;
+        if (deskW > slotW) {
+          deskW = slotW;
+          deskH = deskW / targetRatio;
+        }
+        // 席の高さが極端に細くならないよう少し縦に伸ばす
+        const minH = Math.min(slotH, rows <= 5 ? 76 : 52);
+        if (deskH < minH) deskH = minH;
+        const maxDeskW = type === 'single' ? 156 : type === 'pair' ? 240 : type === 'long3' ? 370 : 480;
+        deskW = Math.min(deskW, maxDeskW);
+      }
+
+      const emptyPenalty = (cols * rows - numDesks) * 0.04;
+      const seatAreaScore = ((deskW / perDesk) * deskH) * (1 - Math.min(0.3, emptyPenalty));
+      if (!best || seatAreaScore > best.score) {
+        best = { cols, rows, gapX, gapY, aisleX, deskW: Math.floor(deskW), deskH: Math.floor(deskH), score: seatAreaScore };
+      }
+    }
+
+    if (!best) {
+      const cols = Math.ceil(Math.sqrt(numDesks * 1.4));
+      const rows = Math.ceil(numDesks / cols);
+      best = {
+        cols,
+        rows,
+        gapX: 8,
+        gapY: 8,
+        aisleX: 0,
+        deskW: Math.max(48, Math.floor((areaW - 8 * (cols - 1)) / cols) - seatExtraPad),
+        deskH: Math.max(42, Math.floor((areaH - 8 * (rows - 1)) / rows) - seatExtraPad),
+      };
+    }
+
+    const cellStepW = best.deskW + seatExtraPad;
+    const cellStepH = best.deskH + seatExtraPad;
+    const totalW = best.cols * cellStepW + (best.cols - 1) * best.gapX + best.aisleX;
+    const totalH = best.rows * cellStepH + (best.rows - 1) * best.gapY;
+    const startX = Math.round((STAGE_W - totalW) / 2);
+    const startY = Math.round(areaTop + (areaH - totalH) / 2);
+    const halfCol = Math.floor(best.cols / 2);
+
+    let remaining = count;
+    let idx = 0;
+    for (let r = 0; r < best.rows && remaining > 0; r++) {
+      const inThisRow = Math.min(best.cols, numDesks - r * best.cols);
+      const rowHasAisle = best.aisleX > 0 && inThisRow === best.cols;
+      const rowExtraOffset = inThisRow < best.cols
+        ? Math.round((totalW - (inThisRow * cellStepW + (inThisRow - 1) * best.gapX)) / 2)
+        : 0;
+      for (let c = 0; c < inThisRow && remaining > 0; c++) {
+        const aisleOffset = rowHasAisle && c >= halfCol ? best.aisleX : 0;
+        const x = startX + rowExtraOffset + c * (cellStepW + best.gapX) + aisleOffset + Math.round(seatExtraPad / 2);
+        const y = startY + r * (cellStepH + best.gapY) + Math.round(seatExtraPad / 2);
+        const seatCount = Math.min(perDesk, remaining);
+        remaining -= seatCount;
+        idx++;
+        const lbl = type === 'single'
+          ? `${c + 1}-${r + 1}`
+          : isRound
+            ? `卓${idx}`
+            : `${r + 1}列-${c + 1}`;
+        desks.push(createDesk(type, x, y, {
+          w: best.deskW,
+          h: best.deskH,
+          seatCount,
+          theme: def.theme,
+          seatSide: isRound ? 'round' : 'bottom',
+          label: lbl,
+        }));
+      }
+    }
+
+    const typeShort = {
+      single: '教室机',
+      pair: 'ペア机',
+      long3: '長机3人',
+      long4: '長机4人',
+      round4: '円卓4人',
+      round6: '円卓6人',
+    }[type];
+    return { title: `${typeShort}（${count}席）座席表`, desks, count, typeShort };
   }
 
   function createInitialState() {
@@ -616,6 +842,11 @@
         node.appendChild(lbl);
       } else {
         node.classList.add(`desk-theme-${desk.theme || 'wood'}`);
+        const seatCount = (desk.seats && desk.seats.length) || 1;
+        const isRoundDesk = desk.type === 'round4' || desk.type === 'round6';
+        if (!isRoundDesk && (desk.h < 68 || desk.w / seatCount < 74)) {
+          node.classList.add('is-compact');
+        }
         if (desk.label) {
           const lbl = document.createElement('div');
           lbl.className = 'desk-label';
@@ -1471,6 +1702,58 @@
       }
     });
   });
+
+  // 人数指定の自動レイアウト
+  const autoSeatCountEl = $('autoSeatCount');
+  const autoDeskTypeEl = $('autoDeskType');
+  const btnAutoLayoutEl = $('btnAutoLayout');
+  const btnMatchRosterEl = $('btnMatchRosterCount');
+
+  document.querySelectorAll('.quick-count-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (autoSeatCountEl) autoSeatCountEl.value = btn.dataset.quickCount;
+    });
+  });
+
+  if (btnMatchRosterEl) {
+    btnMatchRosterEl.addEventListener('click', () => {
+      if (state.roster.length === 0) {
+        showToast('先に名簿を読み込むか追加してください', true);
+        return;
+      }
+      autoSeatCountEl.value = String(clamp(state.roster.length, 1, 120));
+      showToast(`名簿の ${state.roster.length}名 を人数欄に反映しました`);
+    });
+  }
+
+  if (btnAutoLayoutEl) {
+    btnAutoLayoutEl.addEventListener('click', () => {
+      const count = clamp(parseInt(autoSeatCountEl.value, 10) || 0, 1, 120);
+      if (!count) {
+        showToast('1〜120の人数を入力してください', true);
+        return;
+      }
+      autoSeatCountEl.value = String(count);
+      const deskType = autoDeskTypeEl.value;
+      const applyAuto = () => {
+        const tpl = buildAutoLayout(count, deskType);
+        state.desks = tpl.desks;
+        state.title = tpl.title;
+        ui.selectedDeskId = null;
+        ui.selectedSeatId = null;
+        ui.swapSourceSeatId = null;
+        el.chartTitle.value = state.title;
+        pushHistory();
+        renderAll();
+        showToast(`${tpl.typeShort}で ${tpl.count}席 のレイアウトを作成しました`);
+      };
+      if (state.desks.length > 0) {
+        askConfirm(`現在のレイアウトを ${count}席 の自動配置で置き換えますか？（名簿は保持されます）`, applyAuto);
+      } else {
+        applyAuto();
+      }
+    });
+  }
 
   // タイトル・サブタイトル
   el.chartTitle.addEventListener('input', () => {
