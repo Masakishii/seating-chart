@@ -146,6 +146,15 @@
               <button type="button" class="palette-item" data-desk-type="zone">
                 <span class="pv pv-zone"></span><span>エリア枠</span>
               </button>
+              <button type="button" class="palette-item" data-desk-type="equipment">
+                <span class="pv pv-equipment"></span><span>備品</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="sign">
+                <span class="pv pv-sign"></span><span>案内サイン</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="decoration">
+                <span class="pv pv-decoration"></span><span>模様飾り</span>
+              </button>
             </div>
           </section>
 
@@ -277,6 +286,59 @@
             <label class="check-row"><input type="checkbox" id="optShowSeatNo" checked><span>座席番号を表示</span></label>
             <label class="check-row"><input type="checkbox" id="optColorByGroup" checked><span>グループ色で色分け</span></label>
           </section>
+          <section class="card-section">
+            <h2 class="section-title">中央・端揃えガイド</h2>
+            <label class="check-row"><input type="checkbox" id="optShowAlignGuides" checked><span>中央・端のガイドを表示</span></label>
+            <label class="check-row"><input type="checkbox" id="optSnapAlignGuides" checked><span>ガイド位置に吸着</span></label>
+            <p class="auto-layout-hint">机を動かすと、部屋の中央・端や他の机の端に揃える線が出ます。</p>
+          </section>
+          <section class="card-section">
+            <h2 class="section-title">円形に均等配置</h2>
+            <div class="field-grid-2">
+              <div class="field-row">
+                <label class="field-label" for="circleDeskType">配置する机</label>
+                <select id="circleDeskType" class="input input-sm">
+                  <option value="round4">円卓（4人）</option>
+                  <option value="round6" selected>円卓（6人）</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="circleDeskCount">机の数</label>
+                <input type="number" id="circleDeskCount" class="input input-sm" min="3" max="16" value="8">
+              </div>
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="circleDiameter">円の直径 <span id="circleDiameterLabel">420</span></label>
+              <input type="range" id="circleDiameter" min="260" max="560" step="20" value="420">
+            </div>
+            <div class="btn-grid-2 mt-6">
+              <button type="button" class="btn btn-outline btn-xs" id="btnCircleGuide">分割ガイドを表示</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btnCircleArrange">円形に机を追加</button>
+            </div>
+            <p class="auto-layout-hint">円周を等分した位置に机を並べます。ガイドで位置と間隔を確認してから追加できます。</p>
+          </section>
+          <section class="card-section">
+            <h2 class="section-title">部屋寸法・広さ感</h2>
+            <div class="field-grid-2">
+              <div class="field-row">
+                <label class="field-label" for="roomWidthM">幅（m）</label>
+                <input type="number" id="roomWidthM" class="input input-sm" min="2" max="40" step="0.1" value="9">
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="roomDepthM">奥行（m）</label>
+                <input type="number" id="roomDepthM" class="input input-sm" min="2" max="40" step="0.1" value="6">
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm btn-block mt-6" id="btnApplyRoomDimensions">寸法を適用</button>
+            <label class="check-row mt-6"><input type="checkbox" id="optShowRoomMeasure"><span>部屋枠・メートル目盛りを表示</span></label>
+            <p class="auto-layout-hint">部屋の幅・奥行を入力すると、比率と目盛りを合わせて表示します（机も同じ縮尺に調整）。</p>
+            <div class="field-row">
+              <label class="field-label" for="roomSpacingScale">机どうしの間隔 <span id="roomSpacingLabel">標準 100%</span></label>
+              <input type="range" id="roomSpacingScale" min="70" max="140" step="5" value="100">
+            </div>
+            <button type="button" class="btn btn-outline btn-sm btn-block mt-6" id="btnApplyRoomSpacing">この間隔に調整</button>
+            <p class="auto-layout-hint">狭い部屋は小さめ、広い部屋はゆったり。机の大きさは変えず配置間隔を調整します。</p>
+          </section>
         </div>
       </aside>
 
@@ -307,6 +369,9 @@
           <div class="canvas-scale-wrap" id="canvasScaleWrap">
             <div class="canvas-stage show-grid" id="canvasStage" role="application" aria-label="座席表配置エリア">
               <!-- 机・備品・座席がここに描画されます -->
+              <svg class="room-measure-overlay" id="roomMeasureOverlay" viewBox="0 0 1080 720" aria-hidden="true" hidden></svg>
+              <div class="alignment-guides" id="alignmentGuides" hidden aria-hidden="true"><i class="align-guide-x"></i><i class="align-guide-y"></i></div>
+              <svg class="circle-guide-overlay" id="circleGuideOverlay" viewBox="0 0 1080 720" aria-hidden="true" hidden></svg>
               <div class="draw-preview" id="drawPreview" hidden></div>
             </div>
           </div>
@@ -317,6 +382,15 @@
           <div class="seat-bar-info">
             <span class="seat-bar-code" id="seatBarCode">1</span>
             <span class="seat-bar-person" id="seatBarPerson">空席</span>
+          </div>
+          <div class="seat-bar-adjust" aria-label="選択席の回転・大きさ">
+            <span class="seat-adjust-caption">向き</span>
+            <button type="button" class="btn btn-outline btn-xs" id="btnSeatRotateLeft" aria-label="選択席を左へ90度回転">−90°</button>
+            <span class="seat-bar-angle" id="seatBarAngle">0°</span>
+            <button type="button" class="btn btn-outline btn-xs" id="btnSeatRotateRight" aria-label="選択席を右へ90度回転">＋90°</button>
+            <label class="seat-adjust-caption" for="seatBarScale">大きさ</label>
+            <input type="range" id="seatBarScale" min="70" max="140" step="10" value="100" aria-label="選択席の大きさ">
+            <span class="seat-bar-scale-label" id="seatBarScaleLabel">100%</span>
           </div>
           <div class="seat-bar-actions">
             <select id="seatBarSelect" class="input input-sm" aria-label="この席に配置する人">
@@ -511,6 +585,18 @@
       <label class="check-row"><input type="checkbox" id="pdfShowLocks" checked><span>固定席のマークを表示</span></label>
       <label class="check-row"><input type="checkbox" id="pdfShowGroupColor" checked><span>グループ色で色分け</span></label>
       <label class="check-row"><input type="checkbox" id="pdfShowLegend" checked><span>タイトル・日付・グループ凡例を表示</span></label>
+      <label class="check-row"><input type="checkbox" id="pdfShowRoomMeasure"><span>部屋寸法・メートル目盛りを表示</span></label>
+      <div class="field-row pdf-color-mode-row">
+        <label class="field-label" for="pdfColorMode">印刷の色</label>
+        <select id="pdfColorMode" class="input">
+          <option value="color" selected>カラー</option>
+          <option value="monochrome">白黒（グレースケール）</option>
+        </select>
+      </div>
+      <div class="pdf-preview-panel">
+        <div class="pdf-preview-head"><strong>出力イメージ</strong><span id="pdfPreviewModeLabel">カラー・1ページ目</span></div>
+        <div class="pdf-preview-frame"><img id="pdfPreviewImage" alt="座席表の印刷プレビュー" hidden><span id="pdfPreviewStatus">設定を読み込んでいます…</span></div>
+      </div>
       <p class="modal-note">座席表全体が1ページに収まるよう自動縮小・中央配置して出力します。PDFはブラウザの日本語フォントで高解像度描画するため、どの端末・ビューアでも文字化けしません。</p>
     </div>
     <div class="modal-foot">

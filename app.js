@@ -19,6 +19,9 @@
     board:  { name: '黒板・画面',   w: 440, h: 34, seats: 0, theme: 'slate', fixture: true, seatSide: 'none', label: '黒板 ／ ホワイトボード' },
     door:   { name: '入口・扉',     w: 84,  h: 34, seats: 0, theme: 'wood', fixture: true, seatSide: 'none', label: '入口' },
     zone:   { name: 'エリア枠',     w: 260, h: 180, seats: 0, theme: 'slate', fixture: true, seatSide: 'none', label: 'エリア' },
+    equipment: { name: '備品',       w: 120, h: 80, seats: 0, theme: 'slate', fixture: true, seatSide: 'none', label: '備品' },
+    sign:      { name: '案内サイン', w: 180, h: 50, seats: 0, theme: 'wood', fixture: true, seatSide: 'none', label: '案内' },
+    decoration:{ name: '模様飾り',   w: 200, h: 120, seats: 0, theme: 'rose', fixture: true, seatSide: 'none', label: '装飾' },
   };
 
   const GROUP_PALETTE = [
@@ -79,12 +82,22 @@
     return (DESK_DEFS[type] && DESK_DEFS[type].name) || '机';
   }
 
+  function normalizeSeatTransform(seat = {}) {
+    const angleValue = Number(seat.angle);
+    const scaleValue = Number(seat.scale);
+    const angle = Number.isFinite(angleValue) ? ((angleValue % 360) + 360) % 360 : 0;
+    const scale = Number.isFinite(scaleValue) && scaleValue > 0
+      ? Math.max(70, Math.min(140, scaleValue))
+      : 100;
+    return { ...seat, angle, scale };
+  }
+
   function createDesk(type, x, y, overrides = {}) {
     const def = DESK_DEFS[type] || DESK_DEFS.single;
     const seatCount = overrides.seatCount !== undefined ? overrides.seatCount : def.seats;
     const seats = [];
     for (let i = 0; i < seatCount; i++) {
-      seats.push({ id: uid('s'), personId: null, locked: false });
+      seats.push({ id: uid('s'), personId: null, locked: false, angle: 0, scale: 100 });
     }
     return {
       id: uid('d'),
@@ -97,7 +110,7 @@
       theme: overrides.theme || def.theme,
       seatSide: overrides.seatSide || def.seatSide,
       label: overrides.label !== undefined ? overrides.label : def.label,
-      seats: overrides.seats || seats,
+      seats: Array.isArray(overrides.seats) ? overrides.seats.map(normalizeSeatTransform) : seats,
     };
   }
 
@@ -441,7 +454,11 @@
         snapGrid: true,
         showSeatNo: true,
         colorByGroup: true,
+        showAlignGuides: true,
+        snapAlignGuides: true,
+        showRoomMeasure: false,
       },
+      room: { widthM: 9, depthM: 6, layoutScale: 100 },
       pdfOptions: {
         paperSize: 'A4',
         orientation: 'landscape',
@@ -450,6 +467,8 @@
         showLocks: true,
         showGroupColor: true,
         showLegend: true,
+        showRoomMeasure: false,
+        colorMode: 'color',
       },
     };
     // 初期デモ配置: 先頭18名を順に配置し、2席を固定席にして特徴を分かりやすく表示
@@ -533,6 +552,7 @@
     rosterFilter: 'all',
     rosterSearch: '',
     zoom: 1,
+    circleGuideVisible: false,
     pendingImportRows: null,
     draggingPersonId: null,
     draggingFromSeatId: null,
@@ -573,6 +593,11 @@
     seatBar: $('seatBar'),
     seatBarCode: $('seatBarCode'),
     seatBarPerson: $('seatBarPerson'),
+    btnSeatRotateLeft: $('btnSeatRotateLeft'),
+    seatBarAngle: $('seatBarAngle'),
+    btnSeatRotateRight: $('btnSeatRotateRight'),
+    seatBarScale: $('seatBarScale'),
+    seatBarScaleLabel: $('seatBarScaleLabel'),
     seatBarSelect: $('seatBarSelect'),
     btnSeatLockToggle: $('btnSeatLockToggle'),
     seatLockLabel: $('seatLockLabel'),
@@ -580,6 +605,28 @@
     optSnapGrid: $('optSnapGrid'),
     optShowSeatNo: $('optShowSeatNo'),
     optColorByGroup: $('optColorByGroup'),
+    optShowAlignGuides: $('optShowAlignGuides'),
+    optSnapAlignGuides: $('optSnapAlignGuides'),
+    optShowRoomMeasure: $('optShowRoomMeasure'),
+    roomMeasureOverlay: $('roomMeasureOverlay'),
+    alignmentGuides: $('alignmentGuides'),
+    circleGuideOverlay: $('circleGuideOverlay'),
+    circleDeskType: $('circleDeskType'),
+    circleDeskCount: $('circleDeskCount'),
+    circleDiameter: $('circleDiameter'),
+    circleDiameterLabel: $('circleDiameterLabel'),
+    btnCircleGuide: $('btnCircleGuide'),
+    btnCircleArrange: $('btnCircleArrange'),
+    roomWidthM: $('roomWidthM'),
+    roomDepthM: $('roomDepthM'),
+    btnApplyRoomDimensions: $('btnApplyRoomDimensions'),
+    roomSpacingScale: $('roomSpacingScale'),
+    roomSpacingLabel: $('roomSpacingLabel'),
+    pdfColorMode: $('pdfColorMode'),
+    pdfShowRoomMeasure: $('pdfShowRoomMeasure'),
+    pdfPreviewImage: $('pdfPreviewImage'),
+    pdfPreviewStatus: $('pdfPreviewStatus'),
+    pdfPreviewModeLabel: $('pdfPreviewModeLabel'),
     rosterCount: $('rosterCount'),
     rosterList: $('rosterList'),
     rosterSearch: $('rosterSearch'),
@@ -600,7 +647,13 @@
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.desks) || !Array.isArray(parsed.roster)) return null;
+      parsed.desks.forEach((desk) => {
+        if (Array.isArray(desk.seats)) desk.seats = desk.seats.map(normalizeSeatTransform);
+      });
       if (!parsed.options) parsed.options = { showGrid: true, snapGrid: true, showSeatNo: true, colorByGroup: true };
+      parsed.options = Object.assign({ showGrid: true, snapGrid: true, showSeatNo: true, colorByGroup: true, showAlignGuides: true, snapAlignGuides: true, showRoomMeasure: false }, parsed.options);
+      if (!parsed.room) parsed.room = { widthM: 9, depthM: 6, layoutScale: 100 };
+      parsed.room = Object.assign({ widthM: 9, depthM: 6, layoutScale: 100 }, parsed.room);
       if (!parsed.pdfOptions) {
         parsed.pdfOptions = {
           paperSize: 'A4',
@@ -610,8 +663,11 @@
           showLocks: true,
           showGroupColor: true,
           showLegend: true,
+          showRoomMeasure: false,
+          colorMode: 'color',
         };
       }
+      parsed.pdfOptions = Object.assign({ paperSize: 'A4', orientation: 'landscape', includeList: true, showSeatNo: true, showLocks: true, showGroupColor: true, showLegend: true, showRoomMeasure: false, colorMode: 'color' }, parsed.pdfOptions);
       return parsed;
     } catch (_) {
       return null;
@@ -731,7 +787,15 @@
     el.optSnapGrid.checked = Boolean(state.options.snapGrid);
     el.optShowSeatNo.checked = Boolean(state.options.showSeatNo);
     el.optColorByGroup.checked = Boolean(state.options.colorByGroup);
+    el.optShowAlignGuides.checked = state.options.showAlignGuides !== false;
+    el.optSnapAlignGuides.checked = state.options.snapAlignGuides !== false;
+    el.optShowRoomMeasure.checked = Boolean(state.options.showRoomMeasure);
     el.canvasStage.classList.toggle('show-grid', Boolean(state.options.showGrid));
+    el.roomWidthM.value = Number(state.room.widthM || 9);
+    el.roomDepthM.value = Number(state.room.depthM || 6);
+    el.roomSpacingScale.value = Number(state.room.layoutScale || 100);
+    updateRoomSpacingLabel();
+    updateCircleControls();
 
     const po = state.pdfOptions || {};
     $('pdfPaperSize').value = po.paperSize || 'A4';
@@ -741,6 +805,8 @@
     $('pdfShowLocks').checked = po.showLocks !== false;
     $('pdfShowGroupColor').checked = po.showGroupColor !== false;
     $('pdfShowLegend').checked = po.showLegend !== false;
+    el.pdfColorMode.value = po.colorMode || 'color';
+    el.pdfShowRoomMeasure.checked = Boolean(po.showRoomMeasure);
   }
 
   function applyZoom(z) {
@@ -757,6 +823,103 @@
     const availH = Math.max(200, vp.clientHeight - 36);
     const fit = Math.min(availW / STAGE_W, availH / STAGE_H, 1.15);
     applyZoom(Math.round(fit * 20) / 20);
+  }
+
+  function getRoomGeometry(room = state.room) {
+    const widthM = clamp(Number(room && room.widthM) || 9, 2, 40);
+    const depthM = clamp(Number(room && room.depthM) || 6, 2, 40);
+    const pxPerM = Math.min(STAGE_W / widthM, STAGE_H / depthM);
+    const widthPx = widthM * pxPerM;
+    const depthPx = depthM * pxPerM;
+    return { widthM, depthM, pxPerM, x: (STAGE_W - widthPx) / 2, y: (STAGE_H - depthPx) / 2, widthPx, depthPx };
+  }
+
+  function getRotatedSize(width, height, angle = 0) {
+    const rad = (Number(angle || 0) * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(rad));
+    const sin = Math.abs(Math.sin(rad));
+    return { width: width * cos + height * sin, height: width * sin + height * cos };
+  }
+
+  function getDeskVisualBounds(desk, left = desk.x, top = desk.y) {
+    const centerX = left + desk.w / 2;
+    const centerY = top + desk.h / 2;
+    const size = getRotatedSize(desk.w, desk.h, desk.angle);
+    return {
+      left: centerX - size.width / 2,
+      top: centerY - size.height / 2,
+      width: size.width,
+      height: size.height,
+      offsetX: (desk.w - size.width) / 2,
+      offsetY: (desk.h - size.height) / 2,
+    };
+  }
+
+  function svgNode(name, attrs = {}, text = '') {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function renderRoomMeasure() {
+    const svg = el.roomMeasureOverlay;
+    svg.replaceChildren();
+    const hidden = !state.options.showRoomMeasure;
+    svg.toggleAttribute('hidden', hidden);
+    if (hidden) return;
+    const g = getRoomGeometry();
+    const edge = svgNode('rect', { x: g.x, y: g.y, width: g.widthPx, height: g.depthPx, fill: 'rgba(248,250,252,.22)', stroke: '#64748b', 'stroke-width': 2, 'stroke-dasharray': '8 5' });
+    svg.appendChild(edge);
+    const majorEvery = Math.max(1, Math.ceil(Math.max(g.widthM, g.depthM) / 12));
+    for (let m = 1; m < g.widthM; m++) {
+      const x = g.x + m * g.pxPerM;
+      const major = m % majorEvery === 0;
+      svg.appendChild(svgNode('line', { x1: x, y1: g.y, x2: x, y2: g.y + g.depthPx, stroke: major ? '#94a3b8' : '#cbd5e1', 'stroke-width': major ? 1.3 : 0.7, 'stroke-opacity': major ? 0.58 : 0.38 }));
+      if (major) svg.appendChild(svgNode('text', { x: x + 4, y: g.y + 15, fill: '#475569', 'font-size': 12, 'font-family': 'sans-serif' }, `${m}m`));
+    }
+    for (let m = 1; m < g.depthM; m++) {
+      const y = g.y + m * g.pxPerM;
+      const major = m % majorEvery === 0;
+      svg.appendChild(svgNode('line', { x1: g.x, y1: y, x2: g.x + g.widthPx, y2: y, stroke: major ? '#94a3b8' : '#cbd5e1', 'stroke-width': major ? 1.3 : 0.7, 'stroke-opacity': major ? 0.58 : 0.38 }));
+      if (major) svg.appendChild(svgNode('text', { x: g.x + 4, y: y - 4, fill: '#475569', 'font-size': 12, 'font-family': 'sans-serif' }, `${m}m`));
+    }
+    svg.appendChild(svgNode('text', { x: g.x + g.widthPx - 6, y: g.y + g.depthPx - 7, fill: '#334155', 'font-size': 13, 'font-weight': 700, 'text-anchor': 'end', 'font-family': 'sans-serif' }, `${g.widthM}m × ${g.depthM}m`));
+  }
+
+  function renderCircleGuide() {
+    const svg = el.circleGuideOverlay;
+    svg.replaceChildren();
+    const hidden = !ui.circleGuideVisible;
+    svg.toggleAttribute('hidden', hidden);
+    if (hidden) return;
+    const count = clamp(parseInt(el.circleDeskCount.value, 10) || 8, 3, 16);
+    const diameter = clamp(parseInt(el.circleDiameter.value, 10) || 420, 260, 560);
+    const cx = STAGE_W / 2;
+    const cy = STAGE_H / 2;
+    const radius = diameter / 2;
+    svg.appendChild(svgNode('circle', { cx, cy, r: radius, fill: 'rgba(14,165,233,.035)', stroke: '#0284c7', 'stroke-width': 2, 'stroke-dasharray': '9 6' }));
+    svg.appendChild(svgNode('circle', { cx, cy, r: 4, fill: '#0369a1' }));
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+      const x = cx + Math.cos(angle) * radius;
+      const y = cy + Math.sin(angle) * radius;
+      svg.appendChild(svgNode('line', { x1: cx, y1: cy, x2: x, y2: y, stroke: '#0ea5e9', 'stroke-width': 1.2, 'stroke-dasharray': '4 5', 'stroke-opacity': 0.75 }));
+      svg.appendChild(svgNode('circle', { cx: x, cy: y, r: 17, fill: 'rgba(255,255,255,.86)', stroke: '#0369a1', 'stroke-width': 2 }));
+      svg.appendChild(svgNode('text', { x, y: y + 4, fill: '#075985', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'sans-serif' }, String(i + 1)));
+    }
+  }
+
+  function updateCircleControls() {
+    el.circleDiameterLabel.textContent = `${el.circleDiameter.value}px`;
+    el.btnCircleGuide.textContent = ui.circleGuideVisible ? '分割ガイドを隠す' : '分割ガイドを表示';
+    el.btnCircleGuide.setAttribute('aria-pressed', String(ui.circleGuideVisible));
+  }
+
+  function updateRoomSpacingLabel() {
+    const value = Number(el.roomSpacingScale.value || 100);
+    const mood = value < 90 ? '狭め' : value < 100 ? 'やや狭め' : value === 100 ? '標準' : value > 120 ? '広め' : 'やや広め';
+    el.roomSpacingLabel.textContent = `${mood} ${value}%`;
   }
 
   function updateContextBanner() {
@@ -816,6 +979,8 @@
   function renderCanvas() {
     // 既存の机ノードを削除（drawPreviewは残す）
     Array.from(el.canvasStage.querySelectorAll('.desk-obj')).forEach((n) => n.remove());
+    renderRoomMeasure();
+    renderCircleGuide();
 
     const peopleMap = new Map(state.roster.map((p) => [p.id, p]));
     const seatMetaMap = getSeatMetaMap(state);
@@ -887,6 +1052,8 @@
             slot.style.left = `${desk.w / 2 + Math.cos(theta) * rx}px`;
             slot.style.top = `${desk.h / 2 + Math.sin(theta) * ry}px`;
           }
+          const seatTransform = normalizeSeatTransform(seat);
+          slot.style.transform = `${isRound ? 'translate(-50%, -50%) ' : ''}rotate(${seatTransform.angle}deg) scale(${seatTransform.scale / 100})`;
 
           const person = seat.personId ? peopleMap.get(seat.personId) : null;
           const meta = seatMetaMap.get(seat.id);
@@ -1010,6 +1177,10 @@
       ? `${person.name}${person.group ? '（' + person.group + '）' : ''}${found.seat.locked ? ' 🔒' : ''}`
       : `空席${found.seat.locked ? ' 🔒' : ''}`;
     el.seatLockLabel.textContent = found.seat.locked ? '固定解除' : '固定';
+    const seatTransform = normalizeSeatTransform(found.seat);
+    el.seatBarAngle.textContent = `${seatTransform.angle}°`;
+    el.seatBarScale.value = String(seatTransform.scale);
+    el.seatBarScaleLabel.textContent = `${seatTransform.scale}%`;
 
     // 割当プルダウン
     const assignedMap = new Map();
@@ -1267,6 +1438,46 @@
     };
   }
 
+  function findAlignment(desk, left, top) {
+    const tolerance = 10;
+    const g = getRoomGeometry();
+    const xTargets = [0, STAGE_W / 2, STAGE_W, g.x, g.x + g.widthPx];
+    const yTargets = [0, STAGE_H / 2, STAGE_H, g.y, g.y + g.depthPx];
+    const visual = getDeskVisualBounds(desk, left, top);
+    state.desks.forEach((other) => {
+      if (other.id === desk.id) return;
+      const otherVisual = getDeskVisualBounds(other);
+      xTargets.push(otherVisual.left, otherVisual.left + otherVisual.width / 2, otherVisual.left + otherVisual.width);
+      yTargets.push(otherVisual.top, otherVisual.top + otherVisual.height / 2, otherVisual.top + otherVisual.height);
+    });
+    function nearestOffset(start, extent, targets) {
+      let best = null;
+      [0, extent / 2, extent].forEach((offset) => {
+        targets.forEach((target) => {
+          const distance = Math.abs(start + offset - target);
+          if (distance <= tolerance && (!best || distance < best.distance)) best = { value: target - offset, line: target, distance };
+        });
+      });
+      return best;
+    }
+    const ax = nearestOffset(visual.left, visual.width, xTargets);
+    const ay = nearestOffset(visual.top, visual.height, yTargets);
+    const showGuides = state.options.showAlignGuides;
+    const shouldSnap = state.options.snapAlignGuides;
+    const nextX = shouldSnap && ax ? clamp(left + ax.value - visual.left, -visual.offsetX, STAGE_W - visual.width - visual.offsetX) : left;
+    const nextY = shouldSnap && ay ? clamp(top + ay.value - visual.top, -visual.offsetY, STAGE_H - visual.height - visual.offsetY) : top;
+    const gx = showGuides && ax ? ax.line : null;
+    const gy = showGuides && ay ? ay.line : null;
+    el.alignmentGuides.hidden = gx === null && gy === null;
+    const v = el.alignmentGuides.querySelector('.align-guide-x');
+    const h = el.alignmentGuides.querySelector('.align-guide-y');
+    v.hidden = gx === null;
+    h.hidden = gy === null;
+    if (gx !== null) v.style.left = `${gx}px`;
+    if (gy !== null) h.style.top = `${gy}px`;
+    return { x: nextX, y: nextY };
+  }
+
   let dragState = null;
 
   function onDeskPointerDown(e, desk) {
@@ -1346,8 +1557,11 @@
       const dx = pt.x - dragState.startX;
       const dy = pt.y - dragState.startY;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragState.moved = true;
-      const nx = clamp(snap(dragState.origX + dx, state.options.snapGrid), 0, STAGE_W - 20);
-      const ny = clamp(snap(dragState.origY + dy, state.options.snapGrid), 0, STAGE_H - 20);
+      let nx = clamp(snap(dragState.origX + dx, state.options.snapGrid), 0, STAGE_W - dragState.desk.w);
+      let ny = clamp(snap(dragState.origY + dy, state.options.snapGrid), 0, STAGE_H - dragState.desk.h);
+      const aligned = findAlignment(dragState.desk, nx, ny);
+      nx = aligned.x;
+      ny = aligned.y;
       dragState.desk.x = nx;
       dragState.desk.y = ny;
       const node = el.canvasStage.querySelector(`[data-desk-id="${dragState.desk.id}"]`);
@@ -1388,6 +1602,7 @@
     dragState = null;
 
     if (ds.type === 'move' || ds.type === 'resize') {
+      el.alignmentGuides.hidden = true;
       if (ds.moved) {
         pushHistory();
         renderAll();
@@ -1785,6 +2000,146 @@
     renderCanvas();
     scheduleSave();
   });
+  el.optShowAlignGuides.addEventListener('change', () => {
+    state.options.showAlignGuides = el.optShowAlignGuides.checked;
+    if (!state.options.showAlignGuides) el.alignmentGuides.hidden = true;
+    scheduleSave();
+  });
+  el.optSnapAlignGuides.addEventListener('change', () => {
+    state.options.snapAlignGuides = el.optSnapAlignGuides.checked;
+    scheduleSave();
+  });
+  el.optShowRoomMeasure.addEventListener('change', () => {
+    state.options.showRoomMeasure = el.optShowRoomMeasure.checked;
+    renderRoomMeasure();
+    scheduleSave();
+  });
+
+  // 円形等分ガイドと円卓一括配置
+  [el.circleDeskType, el.circleDeskCount, el.circleDiameter].forEach((input) => {
+    input.addEventListener('input', () => {
+      updateCircleControls();
+      if (ui.circleGuideVisible) renderCircleGuide();
+    });
+  });
+  el.btnCircleGuide.addEventListener('click', () => {
+    ui.circleGuideVisible = !ui.circleGuideVisible;
+    updateCircleControls();
+    renderCircleGuide();
+  });
+  el.btnCircleArrange.addEventListener('click', () => {
+    const count = clamp(parseInt(el.circleDeskCount.value, 10) || 8, 3, 16);
+    const diameter = clamp(parseInt(el.circleDiameter.value, 10) || 420, 260, 560);
+    const type = el.circleDeskType.value === 'round4' ? 'round4' : 'round6';
+    const def = DESK_DEFS[type];
+    const cx = STAGE_W / 2;
+    const cy = STAGE_H / 2;
+    const radius = diameter / 2;
+    const edgeClearance = 40;
+    const maxRadius = Math.min(STAGE_W / 2 - def.w / 2 - edgeClearance, STAGE_H / 2 - def.h / 2 - edgeClearance);
+    if (radius > maxRadius) {
+      showToast('円がキャンバス端に近すぎます。円径を小さくしてください', true);
+      return;
+    }
+    const adjacentDistance = diameter * Math.sin(Math.PI / count);
+    const mayOverlap = adjacentDistance < Math.max(def.w, def.h) + 8;
+    const existingDesks = state.desks.slice();
+    let overlapsExisting = false;
+    const addedDesks = [];
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+      const x = cx + Math.cos(angle) * radius - def.w / 2;
+      const y = cy + Math.sin(angle) * radius - def.h / 2;
+      const desk = createDesk(type, x, y, { label: `円卓${i + 1}` });
+      const bounds = getDeskVisualBounds(desk);
+      if (existingDesks.some((other) => {
+        const otherBounds = getDeskVisualBounds(other);
+        return bounds.left < otherBounds.left + otherBounds.width + 8
+          && bounds.left + bounds.width + 8 > otherBounds.left
+          && bounds.top < otherBounds.top + otherBounds.height + 8
+          && bounds.top + bounds.height + 8 > otherBounds.top;
+      })) overlapsExisting = true;
+      addedDesks.push(desk);
+    }
+    state.desks.push(...addedDesks);
+    ui.circleGuideVisible = false;
+    ui.selectedDeskId = null;
+    updateCircleControls();
+    pushHistory();
+    renderAll();
+    const warnings = [];
+    if (mayOverlap) warnings.push('円卓どうしが重なる可能性があります。円径を広げるか台数を減らしてください');
+    if (overlapsExisting) warnings.push('既存の机・備品と重なる位置があります');
+    showToast(`円周を${count}等分して、${count}台の円卓を追加しました${warnings.length ? `。${warnings.join('。')}` : ''}`);
+  });
+
+  // 部屋寸法（m）と縮尺を反映
+  el.btnApplyRoomDimensions.addEventListener('click', () => {
+    const widthM = Number(el.roomWidthM.value);
+    const depthM = Number(el.roomDepthM.value);
+    if (!Number.isFinite(widthM) || !Number.isFinite(depthM) || widthM < 2 || widthM > 40 || depthM < 2 || depthM > 40) {
+      showToast('部屋の幅・奥行は2〜40mで入力してください', true);
+      return;
+    }
+    const oldGeom = getRoomGeometry();
+    const newRoom = { ...state.room, widthM, depthM };
+    const newGeom = getRoomGeometry(newRoom);
+    const ratio = newGeom.pxPerM / oldGeom.pxPerM;
+    const roomMargin = Math.min(24, Math.max(0, Math.floor(Math.min(newGeom.widthPx, newGeom.depthPx) / 6)));
+    const availableW = Math.max(1, newGeom.widthPx - roomMargin * 2);
+    const availableH = Math.max(1, newGeom.depthPx - roomMargin * 2);
+    let shrunkCount = 0;
+    state.desks.forEach((desk) => {
+      const relativeCenterX = (desk.x + desk.w / 2 - oldGeom.x) / oldGeom.widthPx;
+      const relativeCenterY = (desk.y + desk.h / 2 - oldGeom.y) / oldGeom.depthPx;
+      const scaledW = Math.max(1, desk.w * ratio);
+      const scaledH = Math.max(1, desk.h * ratio);
+      const scaledBounds = getRotatedSize(scaledW, scaledH, desk.angle);
+      const fitRatio = Math.min(1, availableW / scaledBounds.width, availableH / scaledBounds.height);
+      if (fitRatio < 0.999) shrunkCount++;
+      desk.w = Math.max(1, Math.round(scaledW * fitRatio));
+      desk.h = Math.max(1, Math.round(scaledH * fitRatio));
+      const bounds = getRotatedSize(desk.w, desk.h, desk.angle);
+      const targetCenterX = newGeom.x + clamp(relativeCenterX, 0, 1) * newGeom.widthPx;
+      const targetCenterY = newGeom.y + clamp(relativeCenterY, 0, 1) * newGeom.depthPx;
+      const minCenterX = newGeom.x + roomMargin + bounds.width / 2;
+      const maxCenterX = newGeom.x + newGeom.widthPx - roomMargin - bounds.width / 2;
+      const minCenterY = newGeom.y + roomMargin + bounds.height / 2;
+      const maxCenterY = newGeom.y + newGeom.depthPx - roomMargin - bounds.height / 2;
+      desk.x = Math.round(clamp(targetCenterX, Math.min(minCenterX, maxCenterX), Math.max(minCenterX, maxCenterX)) - desk.w / 2);
+      desk.y = Math.round(clamp(targetCenterY, Math.min(minCenterY, maxCenterY), Math.max(minCenterY, maxCenterY)) - desk.h / 2);
+    });
+    state.room = newRoom;
+    el.roomWidthM.value = widthM;
+    el.roomDepthM.value = depthM;
+    pushHistory();
+    renderAll();
+    showToast(`部屋寸法を ${widthM}m × ${depthM}m に合わせました${shrunkCount ? `。大きな机・備品 ${shrunkCount}個を部屋内に収めました` : ''}`);
+  });
+  el.roomSpacingScale.addEventListener('input', updateRoomSpacingLabel);
+  $('btnApplyRoomSpacing').addEventListener('click', () => {
+    const target = clamp(Number(el.roomSpacingScale.value) || 100, 70, 140);
+    const current = Number(state.room.layoutScale) || 100;
+    const ratio = target / current;
+    const g = getRoomGeometry();
+    const cx = g.x + g.widthPx / 2;
+    const cy = g.y + g.depthPx / 2;
+    state.desks.filter((desk) => !isFixtureType(desk.type)).forEach((desk) => {
+      const centerX = desk.x + desk.w / 2;
+      const centerY = desk.y + desk.h / 2;
+      const visual = getDeskVisualBounds(desk);
+      const halfRangeX = Math.max(0, (g.widthPx - visual.width - 36) / 2);
+      const halfRangeY = Math.max(0, (g.depthPx - visual.height - 36) / 2);
+      const nextCenterX = clamp(cx + (centerX - cx) * ratio, cx - halfRangeX, cx + halfRangeX);
+      const nextCenterY = clamp(cy + (centerY - cy) * ratio, cy - halfRangeY, cy + halfRangeY);
+      desk.x = Math.round(nextCenterX - desk.w / 2);
+      desk.y = Math.round(nextCenterY - desk.h / 2);
+    });
+    state.room.layoutScale = target;
+    pushHistory();
+    renderAll();
+    showToast(`机どうしの間隔を ${target}% に調整しました`);
+  });
 
   // ズーム
   $('btnZoomOut').addEventListener('click', () => applyZoom(ui.zoom - 0.1));
@@ -1903,6 +2258,29 @@
       assignPersonToSeat(val, ui.selectedSeatId);
     }
   });
+  function rotateSelectedSeat(delta) {
+    const found = findSeatById(ui.selectedSeatId);
+    if (!found) return;
+    const current = normalizeSeatTransform(found.seat);
+    found.seat.angle = (current.angle + delta + 360) % 360;
+    pushHistory();
+    renderAll();
+  }
+  el.btnSeatRotateLeft.addEventListener('click', () => rotateSelectedSeat(-90));
+  el.btnSeatRotateRight.addEventListener('click', () => rotateSelectedSeat(90));
+  el.seatBarScale.addEventListener('input', () => {
+    const found = findSeatById(ui.selectedSeatId);
+    if (!found) return;
+    found.seat.scale = Number(el.seatBarScale.value);
+    el.seatBarScaleLabel.textContent = `${found.seat.scale}%`;
+    renderCanvas();
+  });
+  el.seatBarScale.addEventListener('change', () => {
+    if (!findSeatById(ui.selectedSeatId)) return;
+    pushHistory();
+    renderAll();
+  });
+
   el.btnSeatLockToggle.addEventListener('click', () => {
     const f = findSeatById(ui.selectedSeatId);
     if (!f) return;
@@ -2188,6 +2566,8 @@
       showLocks: $('pdfShowLocks').checked,
       showGroupColor: $('pdfShowGroupColor').checked,
       showLegend: $('pdfShowLegend').checked,
+      showRoomMeasure: el.pdfShowRoomMeasure.checked,
+      colorMode: el.pdfColorMode.value === 'monochrome' ? 'monochrome' : 'color',
     };
     state.pdfOptions = opts;
     scheduleSave();
@@ -2202,13 +2582,37 @@
     getOrderedSeats,
     getSeatMetaMap,
     getGroupColor,
+    getRoomGeometry,
   };
 
-  $('btnExportPdf').addEventListener('click', () => openModal('modalPdf'));
-  $('btnPrint').addEventListener('click', () => openModal('modalPdf'));
+  let pdfPreviewTimer = null;
+  function updatePdfPreview() {
+    clearTimeout(pdfPreviewTimer);
+    pdfPreviewTimer = setTimeout(() => {
+      try {
+        const opts = readPdfOptionsFromModal();
+        const canvas = window.SeatingPdf.renderChartPreview(state, opts, pdfHelpers);
+        el.pdfPreviewImage.src = canvas.toDataURL('image/jpeg', 0.78);
+        el.pdfPreviewImage.hidden = false;
+        el.pdfPreviewStatus.hidden = true;
+        el.pdfPreviewModeLabel.textContent = `${opts.colorMode === 'monochrome' ? '白黒' : 'カラー'}・${opts.paperSize}${opts.orientation === 'landscape' ? '横' : '縦'}／1ページ目`;
+      } catch (err) {
+        el.pdfPreviewImage.hidden = true;
+        el.pdfPreviewStatus.hidden = false;
+        el.pdfPreviewStatus.textContent = `プレビューを表示できません: ${err.message}`;
+      }
+    }, 120);
+  }
+  ['pdfPaperSize', 'pdfOrientation', 'pdfIncludeList', 'pdfShowSeatNo', 'pdfShowLocks', 'pdfShowGroupColor', 'pdfShowLegend', 'pdfShowRoomMeasure', 'pdfColorMode'].forEach((id) => {
+    $(id).addEventListener('change', updatePdfPreview);
+  });
+
+  $('btnExportPdf').addEventListener('click', () => { openModal('modalPdf'); updatePdfPreview(); });
+  $('btnPrint').addEventListener('click', () => { openModal('modalPdf'); updatePdfPreview(); });
   $('btnPrintFromMenu').addEventListener('click', () => {
     closeModal('modalProject');
     openModal('modalPdf');
+    updatePdfPreview();
   });
 
   $('btnRunPdfExport').addEventListener('click', () => {
@@ -2280,7 +2684,11 @@
       }
       state = data;
       if (!state.options) state.options = { showGrid: true, snapGrid: true, showSeatNo: true, colorByGroup: true };
-      if (!state.pdfOptions) state.pdfOptions = { paperSize: 'A4', orientation: 'landscape', includeList: true, showSeatNo: true, showLocks: true, showGroupColor: true, showLegend: true };
+      state.options = Object.assign({ showGrid: true, snapGrid: true, showSeatNo: true, colorByGroup: true, showAlignGuides: true, snapAlignGuides: true, showRoomMeasure: false }, state.options);
+      if (!state.room) state.room = { widthM: 9, depthM: 6, layoutScale: 100 };
+      state.room = Object.assign({ widthM: 9, depthM: 6, layoutScale: 100 }, state.room);
+      if (!state.pdfOptions) state.pdfOptions = { paperSize: 'A4', orientation: 'landscape', includeList: true, showSeatNo: true, showLocks: true, showGroupColor: true, showLegend: true, showRoomMeasure: false, colorMode: 'color' };
+      state.pdfOptions = Object.assign({ paperSize: 'A4', orientation: 'landscape', includeList: true, showSeatNo: true, showLocks: true, showGroupColor: true, showLegend: true, showRoomMeasure: false, colorMode: 'color' }, state.pdfOptions);
       ui.selectedDeskId = null;
       ui.selectedSeatId = null;
       ui.selectedPersonId = null;

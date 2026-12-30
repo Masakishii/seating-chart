@@ -137,7 +137,7 @@
   /**
    * 全机のバウンディングボックスを計算（はみ出しゼロ保証）
    */
-  function computeContentBounds(state, stageW, stageH) {
+  function computeContentBounds(state, stageW, stageH, opts, helpers) {
     if (!state.desks || state.desks.length === 0) {
       return { minX: 0, minY: 0, maxX: stageW, maxY: stageH };
     }
@@ -154,20 +154,27 @@
       const sin = Math.abs(Math.sin(rad));
       const rw = d.w * cos + d.h * sin;
       const rh = d.w * sin + d.h * cos;
-      const extraSeat = d.type === 'round4' || d.type === 'round6' ? 28 : 4;
+      const extraSeat = d.type === 'round4' || d.type === 'round6' ? 60 : 36;
       minX = Math.min(minX, cx - rw / 2 - extraSeat);
       minY = Math.min(minY, cy - rh / 2 - extraSeat);
       maxX = Math.max(maxX, cx + rw / 2 + extraSeat);
       maxY = Math.max(maxY, cy + rh / 2 + extraSeat);
     }
 
-    // 適度な余白を持たせる（ただし極端な余白にならないようクランプ）
+    if (opts && opts.showRoomMeasure && helpers && helpers.getRoomGeometry) {
+      const room = helpers.getRoomGeometry(state.room);
+      minX = Math.min(minX, room.x);
+      minY = Math.min(minY, room.y);
+      maxX = Math.max(maxX, room.x + room.widthPx);
+      maxY = Math.max(maxY, room.y + room.depthPx);
+    }
+
+    // 余白を付け、キャンバス外に置かれた家具もPDF内へ収める
     const pad = 28;
-    minX = Math.min(Math.max(0, minX - pad), 40);
-    minY = Math.min(Math.max(0, minY - pad), 40);
-    maxX = Math.max(Math.min(stageW, maxX + pad), Math.min(stageW, maxX + pad));
-    maxY = Math.max(Math.min(stageH, maxY + pad), Math.min(stageH, maxY + pad));
-    // はみ出しがある場合はそのまま拡張
+    minX -= pad;
+    minY -= pad;
+    maxX += pad;
+    maxY += pad;
     if (maxX < minX + 100) maxX = minX + 100;
     if (maxY < minY + 100) maxY = minY + 100;
     return { minX, minY, maxX, maxY };
@@ -262,7 +269,7 @@
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    const bounds = computeContentBounds(state, helpers.STAGE_W, helpers.STAGE_H);
+    const bounds = computeContentBounds(state, helpers.STAGE_W, helpers.STAGE_H, opts, helpers);
     const contentW = Math.max(200, bounds.maxX - bounds.minX);
     const contentH = Math.max(150, bounds.maxY - bounds.minY);
     const innerPad = Math.round(24 * uiScale);
@@ -277,6 +284,8 @@
 
     ctx.translate(offsetX, offsetY);
     ctx.scale(fitScale, fitScale);
+
+    if (opts.showRoomMeasure) drawRoomMeasure(ctx, state, helpers);
 
     // ゾーン枠を最背面に、通常の机を前面に
     const orderedDesks = [...state.desks].sort((a, b) => {
@@ -331,6 +340,61 @@
     }
 
     return canvas;
+  }
+
+  function drawRoomMeasure(ctx, state, helpers) {
+    if (!helpers.getRoomGeometry) return;
+    const g = helpers.getRoomGeometry(state.room);
+    const majorEvery = Math.max(1, Math.ceil(Math.max(g.widthM, g.depthM) / 12));
+    ctx.save();
+    ctx.fillStyle = 'rgba(248,250,252,0.34)';
+    ctx.fillRect(g.x, g.y, g.widthPx, g.depthPx);
+    ctx.lineWidth = 1;
+    for (let m = 1; m < g.widthM; m++) {
+      const x = g.x + m * g.pxPerM;
+      const major = m % majorEvery === 0;
+      ctx.strokeStyle = major ? 'rgba(71,85,105,0.52)' : 'rgba(148,163,184,0.28)';
+      ctx.lineWidth = major ? 1.4 : 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x, g.y);
+      ctx.lineTo(x, g.y + g.depthPx);
+      ctx.stroke();
+      if (major) {
+        ctx.fillStyle = '#475569';
+        ctx.font = `600 ${Math.max(9, Math.min(13, g.pxPerM * 0.1))}px ${FONT_FAMILY}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`${m}m`, x + 3, g.y + 3);
+      }
+    }
+    for (let m = 1; m < g.depthM; m++) {
+      const y = g.y + m * g.pxPerM;
+      const major = m % majorEvery === 0;
+      ctx.strokeStyle = major ? 'rgba(71,85,105,0.52)' : 'rgba(148,163,184,0.28)';
+      ctx.lineWidth = major ? 1.4 : 0.8;
+      ctx.beginPath();
+      ctx.moveTo(g.x, y);
+      ctx.lineTo(g.x + g.widthPx, y);
+      ctx.stroke();
+      if (major) {
+        ctx.fillStyle = '#475569';
+        ctx.font = `600 ${Math.max(9, Math.min(13, g.pxPerM * 0.1))}px ${FONT_FAMILY}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`${m}m`, g.x + 3, y + 3);
+      }
+    }
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 5]);
+    ctx.strokeRect(g.x, g.y, g.widthPx, g.depthPx);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#334155';
+    ctx.font = `700 ${Math.max(10, Math.min(14, g.pxPerM * 0.11))}px ${FONT_FAMILY}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`${g.widthM}m × ${g.depthM}m`, g.x + g.widthPx - 6, g.y + g.depthPx - 5);
+    ctx.restore();
   }
 
   function drawDesk(ctx, desk, opts, peopleMap, seatMetaMap, helpers) {
@@ -415,6 +479,52 @@
       return;
     }
 
+    if (desk.type === 'equipment' || desk.type === 'sign') {
+      roundRect(ctx, 0, 0, desk.w, desk.h, desk.type === 'sign' ? 8 : 6);
+      ctx.fillStyle = desk.type === 'sign' ? '#fff7ed' : '#e2e8f0';
+      ctx.fill();
+      ctx.strokeStyle = desk.type === 'sign' ? '#ea580c' : '#64748b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = desk.type === 'sign' ? '#9a3412' : '#334155';
+      ctx.font = `700 ${Math.min(16, Math.max(9, desk.h * 0.34))}px ${FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(desk.label || (desk.type === 'sign' ? '案内' : '備品'), desk.w / 2, desk.h / 2);
+      ctx.restore();
+      return;
+    }
+
+    if (desk.type === 'decoration') {
+      ctx.save();
+      roundRect(ctx, 0, 0, desk.w, desk.h, 8);
+      ctx.clip();
+      ctx.fillStyle = '#fdf2f8';
+      ctx.fillRect(0, 0, desk.w, desk.h);
+      ctx.strokeStyle = 'rgba(192,38,130,0.35)';
+      ctx.lineWidth = 8;
+      for (let x = -desk.h; x < desk.w + desk.h; x += 22) {
+        ctx.beginPath();
+        ctx.moveTo(x, desk.h);
+        ctx.lineTo(x + desk.h, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+      roundRect(ctx, 0, 0, desk.w, desk.h, 8);
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#c02682';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#86198f';
+      ctx.font = `700 ${Math.min(14, Math.max(9, desk.h * 0.2))}px ${FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(desk.label || '装飾', desk.w / 2, desk.h / 2);
+      ctx.restore();
+      return;
+    }
+
     // 通常の机本体
     const theme = THEME_STYLES[desk.theme || 'wood'] || THEME_STYLES.wood;
     if (isRound) {
@@ -486,6 +596,19 @@
   }
 
   function drawSeatBox(ctx, x, y, w, h, seat, peopleMap, seatMetaMap, opts, helpers) {
+    const angleValue = Number(seat.angle);
+    const angle = Number.isFinite(angleValue) ? angleValue : 0;
+    const scaleValue = Number(seat.scale);
+    const seatScale = Number.isFinite(scaleValue) && scaleValue > 0
+      ? Math.max(0.7, Math.min(1.4, scaleValue / 100))
+      : 1;
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.rotate((angle * Math.PI) / 180);
+    ctx.scale(seatScale, seatScale);
+    x = -w / 2;
+    y = -h / 2;
+
     const person = seat.personId ? peopleMap.get(seat.personId) : null;
     const meta = seatMetaMap.get(seat.id);
     const seatNo = meta ? meta.seatNo : '';
@@ -563,6 +686,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillText('空席', x + w / 2, y + h / 2 + 2);
     }
+    ctx.restore();
   }
 
   /**
@@ -800,11 +924,28 @@
 
   function renderAllPages(state, opts, helpers) {
     const spec = getPaperSpec(opts.paperSize, opts.orientation);
-    const canvases = [renderChartPage(state, opts, helpers)];
+    let canvases = [renderChartPage(state, opts, helpers)];
     if (opts.includeList && (state.roster.length > 0 || state.desks.length > 0)) {
       canvases.push(...renderRosterPages(state, opts, helpers));
     }
+    if (opts.colorMode === 'monochrome') canvases = canvases.map(toGrayscaleCanvas);
     return { spec, canvases };
+  }
+
+  function toGrayscaleCanvas(source) {
+    const canvas = document.createElement('canvas');
+    canvas.width = source.width;
+    canvas.height = source.height;
+    const ctx = canvas.getContext('2d');
+    ctx.filter = 'grayscale(1) contrast(1.16)';
+    ctx.drawImage(source, 0, 0);
+    ctx.filter = 'none';
+    return canvas;
+  }
+
+  function renderChartPreview(state, opts, helpers) {
+    const canvas = renderChartPage(state, opts, helpers);
+    return opts.colorMode === 'monochrome' ? toGrayscaleCanvas(canvas) : canvas;
   }
 
   function exportPdf(state, opts, helpers) {
@@ -865,6 +1006,7 @@
 
   global.SeatingPdf = {
     getPaperSpec,
+    renderChartPreview,
     renderAllPages,
     exportPdf,
     printChart,

@@ -507,6 +507,9 @@ svg {
 .pv-board { width: 46px; height: 8px; background: #1e4635; border: 1.5px solid #0f291e; }
 .pv-door { width: 24px; height: 9px; background: #fef3c7; border: 1.5px dashed #b45309; }
 .pv-zone { width: 36px; height: 18px; background: rgba(99, 102, 241, 0.08); border: 1.5px dashed #6366f1; }
+.pv-equipment { width: 24px; height: 14px; background: #e2e8f0; border: 1.5px solid #64748b; }
+.pv-sign { width: 30px; height: 12px; background: #fff7ed; border: 1.5px solid #ea580c; }
+.pv-decoration { width: 32px; height: 16px; background: repeating-linear-gradient(135deg, #fce7f3 0 4px, #fbcfe8 4px 8px); border: 1.5px dashed #c026d3; }
 
 /* テンプレート */
 .template-list {
@@ -879,6 +882,28 @@ svg {
   z-index: 2;
 }
 
+.desk-fixture-equipment {
+  background: #e2e8f0;
+  border: 2px solid #64748b;
+  color: #334155;
+  font-weight: 700;
+}
+
+.desk-fixture-sign {
+  background: #fff7ed;
+  border: 2px solid #ea580c;
+  color: #9a3412;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.desk-fixture-decoration {
+  background: repeating-linear-gradient(135deg, #fdf2f8 0 12px, #fce7f3 12px 22px);
+  border: 2px dashed #c026d3;
+  color: #86198f;
+  font-weight: 700;
+}
+
 .desk-obj.desk-fixture-zone.is-selected {
   z-index: 4;
 }
@@ -1113,6 +1138,40 @@ svg {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.seat-bar-adjust {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.seat-adjust-caption {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.seat-bar-angle,
+.seat-bar-scale-label {
+  min-width: 34px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.seat-bar-adjust input[type="range"] {
+  width: 84px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
 }
 
 .seat-bar-actions {
@@ -1699,4 +1758,96 @@ svg {
 
 .print-sheet-root {
   display: none;
+}
+
+
+/* 配置補助：寸法目盛り・中央揃え・円形分割 */
+.room-measure-overlay,
+.circle-guide-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.room-measure-overlay { z-index: 1; }
+.circle-guide-overlay { z-index: 3; }
+.alignment-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+.alignment-guides i {
+  position: absolute;
+  display: block;
+  background: #e11d48;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.8);
+}
+.align-guide-x {
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  border-left: 1px dashed #e11d48;
+  background: transparent !important;
+}
+.align-guide-y {
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  border-top: 1px dashed #e11d48;
+  background: transparent !important;
+}
+.auto-layout-hint {
+  margin: 7px 0 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+}
+.pdf-color-mode-row { margin-top: 14px; }
+.pdf-preview-panel {
+  margin: 14px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+  overflow: hidden;
+}
+.pdf-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #eef2f7;
+  color: #334155;
+  font-size: 12px;
+}
+.pdf-preview-head span { color: #64748b; font-size: 11px; }
+.pdf-preview-frame {
+  min-height: 148px;
+  max-height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  overflow: auto;
+}
+.pdf-preview-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 255px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 3px 10px rgba(15,23,42,.1);
+}
+#pdfPreviewStatus { color: #64748b; font-size: 12px; text-align: center; }
+@media (max-width: 880px) {
+  .pdf-preview-frame { min-height: 120px; max-height: 220px; }
+  .pdf-preview-frame img { max-height: 195px; }
 }
