@@ -150,10 +150,51 @@
           </section>
 
           <section class="card-section">
+            <div class="section-head">
+              <h2 class="section-title">人数を指定して作成</h2>
+              <button type="button" class="link-btn" id="btnMatchRosterCount">名簿人数に合わせる</button>
+            </div>
+            <div class="auto-layout-box">
+              <div class="field-grid-2">
+                <div class="field-row">
+                  <label class="field-label" for="autoSeatCount">人数（席数）</label>
+                  <input type="number" id="autoSeatCount" class="input input-sm" min="1" max="120" value="30" inputmode="numeric">
+                </div>
+                <div class="field-row">
+                  <label class="field-label" for="autoDeskType">机タイプ</label>
+                  <select id="autoDeskType" class="input input-sm">
+                    <option value="single" selected>教室机 (1人)</option>
+                    <option value="pair">ペア机 (2人)</option>
+                    <option value="long3">長机 (3人)</option>
+                    <option value="long4">長机 (4人)</option>
+                    <option value="round4">円卓 (4人)</option>
+                    <option value="round6">円卓 (6人)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="quick-count-row" aria-label="よく使う人数">
+                <button type="button" class="quick-count-btn" data-quick-count="15">15</button>
+                <button type="button" class="quick-count-btn" data-quick-count="20">20</button>
+                <button type="button" class="quick-count-btn" data-quick-count="30">30</button>
+                <button type="button" class="quick-count-btn" data-quick-count="40">40</button>
+                <button type="button" class="quick-count-btn" data-quick-count="50">50</button>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm btn-block mt-6" id="btnAutoLayout">この人数で配置を作成</button>
+              <p class="auto-layout-hint">1〜120席を自動整列します（名簿は保持され、枠内に収まります）。</p>
+            </div>
+          </section>
+
+          <section class="card-section">
             <h2 class="section-title">テンプレート読込</h2>
             <div class="template-list">
+              <button type="button" class="tpl-btn" data-template="classroom15">教室 5×3 (15席)</button>
+              <button type="button" class="tpl-btn" data-template="classroom20">教室 5×4 (20席)</button>
               <button type="button" class="tpl-btn" data-template="classroom24">教室 6×4 (24席)</button>
               <button type="button" class="tpl-btn" data-template="classroom30">教室 6×5 (30席)</button>
+              <button type="button" class="tpl-btn" data-template="classroom40">教室 8×5 (40席)</button>
+              <button type="button" class="tpl-btn" data-template="classroom50">教室 10×5 (50席)</button>
+              <button type="button" class="tpl-btn" data-template="seminar40">長机 4×10 (40席)</button>
+              <button type="button" class="tpl-btn" data-template="seminar50">長机 5×10 (50席)</button>
               <button type="button" class="tpl-btn" data-template="conference">会議室 ロの字 (16席)</button>
               <button type="button" class="tpl-btn" data-template="seminar">セミナー 長机 (18席)</button>
               <button type="button" class="tpl-btn" data-template="island">オフィス島型 (16席)</button>
