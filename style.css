@@ -526,7 +526,8 @@ svg {
   font-weight: 500;
   cursor: pointer;
   text-align: center;
-  white-space: nowrap;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .tpl-btn:hover {
@@ -538,6 +539,68 @@ svg {
 .tpl-btn-muted {
   color: var(--text-muted);
   background: var(--surface-alt);
+}
+
+/* 人数指定自動レイアウト */
+.auto-layout-box .field-row {
+  margin-bottom: 6px;
+}
+
+.quick-count-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.quick-count-btn {
+  padding: 4px 2px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-count-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.auto-layout-hint {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.desk-obj.is-compact .desk-label {
+  font-size: 9px;
+  top: 2px;
+}
+
+.desk-obj.is-compact .desk-seats.has-label {
+  padding-top: 14px;
+  padding-bottom: 3px;
+  padding-left: 3px;
+  padding-right: 3px;
+}
+
+.desk-obj.is-compact .seat-name {
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+.desk-obj.is-compact .seat-group-tag {
+  display: none;
+}
+
+.desk-obj.is-compact .seat-no {
+  font-size: 8px;
 }
 
 /* 入力要素 */
