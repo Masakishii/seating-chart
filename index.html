@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>座席表メーカー｜机の描画・名簿読込・ランダム／手動配置・PDF出力</title>
+  <meta name="description" content="教室用の机や事務用の長机などを自由に描いて配置し、CSV/Excel名簿を読み込んでランダム配置・手動配置・固定・PDF出力ができるブラウザ完結の座席表アプリです。">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='700' fill='%23fff' font-family='sans-serif'%3E%E5%B8%AD%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- アイコン定義 -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+    <defs>
+      <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 9-6.2 1.2L9.6 19.5 5 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+      <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="3 2"/></symbol>
+      <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M2.5 19c.6-3.3 3.2-5 6.5-5s5.9 1.7 6.5 5M18 8v6M15 11h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 4h4v4M4 18l5.5-5.5M14.5 9.5L20 4M4 6l16 14M16 20h4v-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 11V8a4 4 0 118 0v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 11V8a4 4 0 017.5-1.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M14 3v4h4M9 13h6M9 16.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H4v-6a2 2 0 012-2h12a2 2 0 012 2v6h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><rect x="7" y="14" width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V5M8 9l4-4 4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 5v10M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M7 7l1 13h8l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 5V4a1 1 0 011-1h4a1 1 0 011 1v1M9 11h6M9 15h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 4v5h7V4M8 20v-6h8v6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 012-2h5l2 2h7a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M4 16h16M10 4v16M16 4v16" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark" aria-hidden="true">席</div>
+        <div class="brand-text">
+          <div class="brand-name">座席表メーカー</div>
+          <div class="save-status" id="saveStatus">保存済み</div>
+        </div>
+      </div>
+
+      <div class="topbar-title-wrap">
+        <label class="sr-only" for="chartTitle">座席表タイトル</label>
+        <input id="chartTitle" class="chart-title-input" type="text" value="第1教室 座席表" maxlength="60" placeholder="座席表タイトルを入力">
+        <input id="chartSubtitle" class="chart-subtitle-input" type="text" value="" maxlength="80" placeholder="日付・メモ（例: 2026年12月 研修用）">
+      </div>
+
+      <div class="topbar-actions">
+        <div class="icon-btn-group">
+          <button type="button" class="btn btn-ghost btn-icon" id="btnUndo" title="元に戻す (Ctrl+Z)" aria-label="元に戻す" disabled>
+            <svg><use href="#i-undo"/></svg>
+          </button>
+          <button type="button" class="btn btn-ghost btn-icon" id="btnRedo" title="やり直す (Ctrl+Y)" aria-label="やり直す" disabled>
+            <svg><use href="#i-redo"/></svg>
+          </button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm hide-mobile" id="btnProjectMenu" title="保存・読込・CSV出力">
+          <svg><use href="#i-folder"/></svg><span>データ</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm hide-mobile" id="btnPrint" title="ブラウザ印刷">
+          <svg><use href="#i-print"/></svg><span>印刷</span>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnExportPdf">
+          <svg><use href="#i-pdf"/></svg><span>PDF出力</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- モバイル切替タブ -->
+    <nav class="mobile-tabs" role="tablist" aria-label="画面切替">
+      <button type="button" class="mobile-tab" data-mobile-tab="tools" role="tab" aria-selected="false">机・ツール</button>
+      <button type="button" class="mobile-tab is-active" data-mobile-tab="canvas" role="tab" aria-selected="true">座席表</button>
+      <button type="button" class="mobile-tab" data-mobile-tab="roster" role="tab" aria-selected="false">名簿・配置</button>
+    </nav>
+
+    <!-- メイン3ペイン -->
+    <main class="workbench" id="workbench" data-mobile-view="canvas">
+      <!-- 左ペイン: 机・備品・描画ツール -->
+      <aside class="panel panel-left" aria-label="机・レイアウトツール">
+        <div class="panel-scroll">
+          <section class="card-section">
+            <h2 class="section-title">操作モード</h2>
+            <div class="mode-grid" role="group" aria-label="操作モード">
+              <button type="button" class="mode-btn is-active" data-mode="select">
+                <svg><use href="#i-cursor"/></svg>
+                <span>選択・移動</span>
+              </button>
+              <button type="button" class="mode-btn" data-mode="draw">
+                <svg><use href="#i-hand"/></svg>
+                <span>描いて配置</span>
+              </button>
+              <button type="button" class="mode-btn" data-mode="assign">
+                <svg><use href="#i-user-plus"/></svg>
+                <span>クリック割当</span>
+              </button>
+              <button type="button" class="mode-btn" data-mode="swap">
+                <svg><use href="#i-swap"/></svg>
+                <span>席を入替</span>
+              </button>
+            </div>
+            <p class="mode-hint" id="modeHint">机をドラッグして移動・サイズ変更。名簿を席へドラッグすると配置できます。</p>
+          </section>
+
+          <section class="card-section">
+            <div class="section-head">
+              <h2 class="section-title">机・備品を追加</h2>
+              <span class="section-note">クリックで追加</span>
+            </div>
+            <div class="palette-grid" id="paletteGrid">
+              <button type="button" class="palette-item is-selected" data-desk-type="single">
+                <span class="pv pv-single"></span><span>教室机 (1人)</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="pair">
+                <span class="pv pv-pair"></span><span>ペア机 (2人)</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="long3">
+                <span class="pv pv-long"></span><span>長机 (3人)</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="long4">
+                <span class="pv pv-long4"></span><span>長机 (4人)</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="round4">
+                <span class="pv pv-round"></span><span>円卓 (4人)</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="round6">
+                <span class="pv pv-round6"></span><span>円卓 (6人)</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="podium">
+                <span class="pv pv-podium"></span><span>教卓・演台</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="board">
+                <span class="pv pv-board"></span><span>黒板・画面</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="door">
+                <span class="pv pv-door"></span><span>入口・扉</span>
+              </button>
+              <button type="button" class="palette-item" data-desk-type="zone">
+                <span class="pv pv-zone"></span><span>エリア枠</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="card-section">
+            <h2 class="section-title">テンプレート読込</h2>
+            <div class="template-list">
+              <button type="button" class="tpl-btn" data-template="classroom24">教室 6×4 (24席)</button>
+              <button type="button" class="tpl-btn" data-template="classroom30">教室 6×5 (30席)</button>
+              <button type="button" class="tpl-btn" data-template="conference">会議室 ロの字 (16席)</button>
+              <button type="button" class="tpl-btn" data-template="seminar">セミナー 長机 (18席)</button>
+              <button type="button" class="tpl-btn" data-template="island">オフィス島型 (16席)</button>
+              <button type="button" class="tpl-btn tpl-btn-muted" data-template="blank">白紙から作成</button>
+            </div>
+          </section>
+
+          <!-- 選択中の机プロパティ -->
+          <section class="card-section" id="deskInspector">
+            <h2 class="section-title">選択中のパーツ</h2>
+            <div id="deskInspectorEmpty" class="empty-inline">
+              キャンバス上の机や備品を選択すると、ラベル・席数・回転・サイズを変更できます。
+            </div>
+            <div id="deskInspectorForm" class="inspector-form" hidden>
+              <div class="field-row">
+                <label class="field-label" for="inspLabel">ラベル</label>
+                <input type="text" id="inspLabel" class="input" maxlength="24" placeholder="例: 1列目 / A班">
+              </div>
+              <div class="field-grid-2" id="inspSeatCountWrap">
+                <div class="field-row">
+                  <label class="field-label" for="inspSeats">座席数</label>
+                  <input type="number" id="inspSeats" class="input" min="1" max="10">
+                </div>
+                <div class="field-row">
+                  <label class="field-label" for="inspSide">席の向き</label>
+                  <select id="inspSide" class="input">
+                    <option value="bottom">手前（下側）</option>
+                    <option value="top">奥（上側）</option>
+                    <option value="both">両側</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-grid-2">
+                <div class="field-row">
+                  <label class="field-label" for="inspW">幅 (px)</label>
+                  <input type="number" id="inspW" class="input" min="36" max="900" step="10">
+                </div>
+                <div class="field-row">
+                  <label class="field-label" for="inspH">高さ (px)</label>
+                  <input type="number" id="inspH" class="input" min="20" max="600" step="10">
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="inspAngle">回転</label>
+                <div class="angle-btns">
+                  <button type="button" class="btn btn-outline btn-xs" data-rotate="0">0°</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-rotate="90">90°</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-rotate="180">180°</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-rotate="270">270°</button>
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field-label">色テーマ</label>
+                <div class="swatch-row" id="inspColors">
+                  <button type="button" class="swatch" data-theme="wood" style="background:#f6e6c5;border-color:#c99848" title="木目（教室）"></button>
+                  <button type="button" class="swatch" data-theme="blue" style="background:#e2efff;border-color:#5b8fd9" title="ブルー（事務・長机）"></button>
+                  <button type="button" class="swatch" data-theme="green" style="background:#dff4ea;border-color:#449e74" title="グリーン"></button>
+                  <button type="button" class="swatch" data-theme="slate" style="background:#eaedf2;border-color:#748399" title="グレー"></button>
+                  <button type="button" class="swatch" data-theme="rose" style="background:#fde7ec;border-color:#cf6b83" title="ローズ"></button>
+                </div>
+              </div>
+              <div class="inspector-actions">
+                <button type="button" class="btn btn-outline btn-xs" id="btnDeskLock">
+                  <svg><use href="#i-lock"/></svg><span>机ごと固定</span>
+                </button>
+                <button type="button" class="btn btn-outline btn-xs" id="btnDeskDup">
+                  <svg><use href="#i-copy"/></svg><span>複製</span>
+                </button>
+                <button type="button" class="btn btn-danger-outline btn-xs" id="btnDeskDel">
+                  <svg><use href="#i-trash"/></svg><span>削除</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card-section">
+            <h2 class="section-title">表示設定</h2>
+            <label class="check-row"><input type="checkbox" id="optShowGrid" checked><span>グリッドを表示</span></label>
+            <label class="check-row"><input type="checkbox" id="optSnapGrid" checked><span>グリッドに吸着</span></label>
+            <label class="check-row"><input type="checkbox" id="optShowSeatNo" checked><span>座席番号を表示</span></label>
+            <label class="check-row"><input type="checkbox" id="optColorByGroup" checked><span>グループ色で色分け</span></label>
+          </section>
+        </div>
+      </aside>
+
+      <!-- 中央ペイン: インタラクティブ座席表キャンバス -->
+      <section class="panel panel-center" aria-label="座席表キャンバス">
+        <div class="canvas-toolbar">
+          <div class="canvas-stats" id="canvasStats">
+            <span>机: <strong id="statDesks">0</strong></span>
+            <span>座席: <strong id="statSeats">0</strong></span>
+            <span>配置済: <strong id="statAssigned">0</strong></span>
+            <span>固定: <strong id="statLocked">0</strong></span>
+          </div>
+          <div class="zoom-controls">
+            <button type="button" class="btn btn-ghost btn-xs" id="btnZoomOut" title="縮小">−</button>
+            <span class="zoom-label" id="zoomLabel">100%</span>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnZoomIn" title="拡大">＋</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnZoomFit" title="全体表示">全体</button>
+          </div>
+        </div>
+
+        <!-- 選択アクション通知バー（クリック割当 / 入替時） -->
+        <div class="context-banner" id="contextBanner" hidden>
+          <span id="contextBannerText"></span>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnContextCancel">キャンセル</button>
+        </div>
+
+        <div class="canvas-viewport" id="canvasViewport">
+          <div class="canvas-scale-wrap" id="canvasScaleWrap">
+            <div class="canvas-stage show-grid" id="canvasStage" role="application" aria-label="座席表配置エリア">
+              <!-- 机・備品・座席がここに描画されます -->
+              <div class="draw-preview" id="drawPreview" hidden></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 座席選択ポップオーバー（選択中の1席を素早く操作） -->
+        <div class="seat-bar" id="seatBar" hidden>
+          <div class="seat-bar-info">
+            <span class="seat-bar-code" id="seatBarCode">1</span>
+            <span class="seat-bar-person" id="seatBarPerson">空席</span>
+          </div>
+          <div class="seat-bar-actions">
+            <select id="seatBarSelect" class="input input-sm" aria-label="この席に配置する人">
+              <option value="">（空席にする）</option>
+            </select>
+            <button type="button" class="btn btn-outline btn-xs" id="btnSeatLockToggle">
+              <svg><use href="#i-lock"/></svg><span id="seatLockLabel">固定</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-xs" id="btnSeatSwapStart">
+              <svg><use href="#i-swap"/></svg><span>入替</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnSeatUnassign" title="空席にする">外す</button>
+            <button type="button" class="btn btn-ghost btn-icon-xs" id="btnSeatBarClose" aria-label="閉じる">
+              <svg><use href="#i-close"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右ペイン: 名簿・ランダム／非ランダム配置 -->
+      <aside class="panel panel-right" aria-label="名簿と配置操作">
+        <div class="panel-scroll">
+          <!-- 配置操作 -->
+          <section class="card-section placement-box">
+            <h2 class="section-title">配置操作</h2>
+            <button type="button" class="btn btn-primary btn-block" id="btnRandomAll">
+              <svg><use href="#i-shuffle"/></svg><span>ランダム配置（固定席を除く）</span>
+            </button>
+            <div class="btn-grid-2 mt-6">
+              <button type="button" class="btn btn-outline btn-xs" id="btnRandomUnassigned" title="すでに座っている人はそのまま、未配置の人だけを空席へランダム配置">未配置のみランダム</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btnRandomSpread" title="同じグループの人が隣り合いにくいようランダム配置">グループ分散ランダム</button>
+            </div>
+
+            <div class="divider-label"><span>ランダム以外の配置</span></div>
+            <div class="btn-grid-3">
+              <button type="button" class="btn btn-outline btn-xs" id="btnOrderIndex" title="名簿の登録順に左上から配置">登録順</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btnOrderName" title="五十音／アルファベット順に配置">名前順</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btnOrderGroup" title="グループごとにまとめて配置">グループ順</button>
+            </div>
+            <div class="btn-grid-3 mt-6">
+              <button type="button" class="btn btn-ghost btn-xs" id="btnLockAll">全固定</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btnUnlockAll">全解除</button>
+              <button type="button" class="btn btn-danger-ghost btn-xs" id="btnClearSeats">配置クリア</button>
+            </div>
+          </section>
+
+          <!-- 一括入力 -->
+          <section class="card-section">
+            <div class="section-head">
+              <h2 class="section-title">名簿の入力</h2>
+              <button type="button" class="link-btn" id="btnDownloadSampleCsv">サンプルCSV</button>
+            </div>
+            <div class="import-dropzone" id="importDropzone">
+              <input type="file" id="fileImportInput" accept=".csv,.xlsx,.tsv,.txt" hidden>
+              <svg><use href="#i-upload"/></svg>
+              <div class="dz-main">CSV / Excel (.xlsx) を読込</div>
+              <div class="dz-sub">クリックまたはドラッグ＆ドロップ（UTF-8 / Shift_JIS対応）</div>
+            </div>
+            <div class="btn-grid-2 mt-6">
+              <button type="button" class="btn btn-outline btn-xs" id="btnOpenPaste">
+                <svg><use href="#i-paste"/></svg><span>貼り付け一括入力</span>
+              </button>
+              <button type="button" class="btn btn-outline btn-xs" id="btnLoadSampleRoster">サンプル名簿 (18名)</button>
+            </div>
+
+            <!-- 個別入力 -->
+            <form id="addPersonForm" class="add-person-form" autocomplete="off">
+              <div class="add-person-title">個別追加</div>
+              <div class="field-grid-name">
+                <input type="text" id="newPersonName" class="input input-sm" placeholder="氏名（必須）" maxlength="40" required>
+                <input type="text" id="newPersonGroup" class="input input-sm" placeholder="班・部署" maxlength="20">
+              </div>
+              <div class="field-grid-note">
+                <input type="text" id="newPersonKana" class="input input-sm" placeholder="ふりがな（任意）" maxlength="40">
+                <button type="submit" class="btn btn-secondary btn-sm">追加</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 名簿リスト -->
+          <section class="card-section roster-section">
+            <div class="section-head">
+              <h2 class="section-title">名簿一覧 <span class="badge-count" id="rosterCount">0</span></h2>
+              <button type="button" class="link-btn link-danger" id="btnClearRoster">名簿全消去</button>
+            </div>
+            <div class="roster-filter-row">
+              <input type="search" id="rosterSearch" class="input input-sm" placeholder="氏名・グループで検索">
+            </div>
+            <div class="filter-tabs" role="tablist">
+              <button type="button" class="filter-tab is-active" data-filter="all">全員 <span id="cntAll">0</span></button>
+              <button type="button" class="filter-tab" data-filter="unassigned">未配置 <span id="cntUnassigned">0</span></button>
+              <button type="button" class="filter-tab" data-filter="assigned">配置済 <span id="cntAssigned">0</span></button>
+            </div>
+            <p class="roster-tip">名前を席へドラッグ、またはクリックして席をクリックで配置できます。</p>
+            <ul class="roster-list" id="rosterList"></ul>
+          </section>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 確認バー（トースト上部・インライン） -->
+  <div class="confirm-bar" id="confirmBar" hidden role="alertdialog" aria-live="assertive">
+    <span id="confirmBarText"></span>
+    <div class="confirm-bar-actions">
+      <button type="button" class="btn btn-ghost btn-xs" id="confirmBarCancel">やめる</button>
+      <button type="button" class="btn btn-danger btn-xs" id="confirmBarOk">実行する</button>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- モーダル: CSV/Excel 読込モード確認 -->
+  <div class="modal-backdrop" id="modalImport" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalImportTitle">
+      <div class="modal-head">
+        <h3 id="modalImportTitle">名簿ファイルの読込</h3>
+        <button type="button" class="icon-close" data-close-modal="modalImport" aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-lead" id="importSummaryText"></p>
+        <div class="import-preview-wrap">
+          <table class="preview-table" id="importPreviewTable"></table>
+        </div>
+        <div class="radio-card-group">
+          <label class="radio-card">
+            <input type="radio" name="importMode" value="replace" checked>
+            <div><strong>現在の名簿を置き換える</strong><span>既存の名簿と座席配置をクリアして読み込みます</span></div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="importMode" value="append">
+            <div><strong>現在の名簿に追加する</strong><span>既存の名簿・座席配置を残したまま末尾に追加します</span></div>
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal="modalImport">キャンセル</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmImport">読み込む</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル: 貼り付け一括入力 -->
+  <div class="modal-backdrop" id="modalPaste" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalPasteTitle">
+      <div class="modal-head">
+        <h3 id="modalPasteTitle">貼り付け一括入力</h3>
+        <button type="button" class="icon-close" data-close-modal="modalPaste" aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-lead">1行に1名ずつ貼り付けてください。カンマ・タブ区切り（<code>氏名,ふりがな,グループ,備考</code>）にも対応しています。</p>
+        <textarea id="pasteTextarea" class="textarea" rows="8" placeholder="山田 太郎,やまだ たろう,A班,&#10;佐藤 花子,さとう はなこ,B班,前列希望&#10;鈴木 一郎,すずき いちろう,A班,"></textarea>
+        <div class="radio-inline-group">
+          <label><input type="radio" name="pasteMode" value="append" checked> 既存名簿に追加</label>
+          <label><input type="radio" name="pasteMode" value="replace"> 既存名簿を置き換え</label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal="modalPaste">キャンセル</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmPaste">追加する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル: PDF出力設定 -->
+  <div class="modal-backdrop" id="modalPdf" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalPdfTitle">
+    <div class="modal-head">
+      <h3 id="modalPdfTitle">PDF出力・印刷設定</h3>
+      <button type="button" class="icon-close" data-close-modal="modalPdf" aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field-grid-2">
+        <div class="field-row">
+          <label class="field-label" for="pdfPaperSize">用紙サイズ</label>
+          <select id="pdfPaperSize" class="input">
+            <option value="A4" selected>A4（210 × 297 mm）</option>
+            <option value="A3">A3（297 × 420 mm）</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="pdfOrientation">用紙の向き</label>
+          <select id="pdfOrientation" class="input">
+            <option value="landscape" selected>横向き（ヨコ・推奨）</option>
+            <option value="portrait">縦向き（タテ）</option>
+          </select>
+        </div>
+      </div>
+      <label class="check-row"><input type="checkbox" id="pdfIncludeList" checked><span>2ページ目に「座席割当一覧表」を添付</span></label>
+      <label class="check-row"><input type="checkbox" id="pdfShowSeatNo" checked><span>座席番号を表示</span></label>
+      <label class="check-row"><input type="checkbox" id="pdfShowLocks" checked><span>固定席のマークを表示</span></label>
+      <label class="check-row"><input type="checkbox" id="pdfShowGroupColor" checked><span>グループ色で色分け</span></label>
+      <label class="check-row"><input type="checkbox" id="pdfShowLegend" checked><span>タイトル・日付・グループ凡例を表示</span></label>
+      <p class="modal-note">座席表全体が1ページに収まるよう自動縮小・中央配置して出力します。PDFはブラウザの日本語フォントで高解像度描画するため、どの端末・ビューアでも文字化けしません。</p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost" data-close-modal="modalPdf">キャンセル</button>
+      <button type="button" class="btn btn-outline" id="btnRunPrintWithSettings">
+        <svg><use href="#i-print"/></svg><span>この設定で印刷</span>
+      </button>
+      <button type="button" class="btn btn-primary" id="btnRunPdfExport">
+        <svg><use href="#i-pdf"/></svg><span>PDF保存</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+  <!-- モーダル: 人物編集 -->
+  <div class="modal-backdrop" id="modalPerson" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="modalPersonTitle">
+      <div class="modal-head">
+        <h3 id="modalPersonTitle">名簿メンバー編集</h3>
+        <button type="button" class="icon-close" data-close-modal="modalPerson" aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editPersonId">
+        <div class="field-row">
+          <label class="field-label" for="editPersonName">氏名（必須）</label>
+          <input type="text" id="editPersonName" class="input" maxlength="40">
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="editPersonKana">ふりがな</label>
+          <input type="text" id="editPersonKana" class="input" maxlength="40">
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="editPersonGroup">グループ（班・部署）</label>
+          <input type="text" id="editPersonGroup" class="input" maxlength="20">
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="editPersonNote">備考</label>
+          <input type="text" id="editPersonNote" class="input" maxlength="60">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-danger-outline" id="btnDeletePersonModal">削除</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" data-close-modal="modalPerson">キャンセル</button>
+        <button type="button" class="btn btn-primary" id="btnSavePersonModal">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル: データ管理（JSON保存/読込・CSV出力） -->
+  <div class="modal-backdrop" id="modalProject" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="modalProjectTitle">
+      <div class="modal-head">
+        <h3 id="modalProjectTitle">データの保存・書き出し</h3>
+        <button type="button" class="icon-close" data-close-modal="modalProject" aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-lead">座席表のデータは端末のブラウザ内に自動保存されています。別端末への移動やバックアップには以下をお使いください。</p>
+        <div class="project-action-list">
+          <button type="button" class="btn btn-outline btn-block" id="btnExportCsv">
+            <svg><use href="#i-download"/></svg><span>現在の座席表をCSV出力</span>
+          </button>
+          <button type="button" class="btn btn-outline btn-block" id="btnExportJson">
+            <svg><use href="#i-save"/></svg><span>プロジェクト保存（.json）</span>
+          </button>
+          <button type="button" class="btn btn-outline btn-block" id="btnImportJsonTrigger">
+            <svg><use href="#i-upload"/></svg><span>プロジェクト読込（.json）</span>
+          </button>
+          <input type="file" id="jsonImportInput" accept=".json" hidden>
+          <button type="button" class="btn btn-ghost btn-block" id="btnPrintFromMenu">
+            <svg><use href="#i-print"/></svg><span>ブラウザから印刷</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal="modalProject">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./parsers.js"></script>
+  <script src="./pdf.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
